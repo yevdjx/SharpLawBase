@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Data.SqlClient;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace LawBase
+{
+    public partial class Form1 : Form
+    {
+        private string connectionString = "Server=.\\SQLEXPRESS;Database=information_protection_laws;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;";
+        public Form1()
+        {
+            InitializeComponent();
+        }
+
+        private void LoadArticles(int lawId)
+        {
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            {
+                string query = @"SELECT a.article_id, a.article_number + ' - ' + a.article_title AS article_display 
+                                 FROM Articles a
+                                 JOIN Chapters c ON a.chapter_id = c.chapter_id
+                                 WHERE c.law_id = @lawId
+                                 ORDER BY a.article_number";
+
+                SqlCommand command = new SqlCommand(query, connection);
+                command.Parameters.AddWithValue("@lawId", lawId);
+
+                try
+                {
+                    connection.Open();
+                    SqlDataReader reader = command.ExecuteReader();
+
+                    while (reader.Read())
+                    {
+                        listBoxArticles.Items.Add(new ArticleItem(
+                            Convert.ToInt32(reader["article_id"]),
+                            reader["article_display"].ToString()
+                        ));
+                    }
+
+                    reader.Close();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Ошибка при загрузке статей: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+
+        private void CountParagraphs(int articleId)
+        {
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            {
+                string query = "SELECT COUNT(*) AS paragraph_count FROM Paragraphs WHERE article_id = @articleId";
+                SqlCommand command = new SqlCommand(query, connection);
+                command.Parameters.AddWithValue("@articleId", articleId);
+
+                try
+                {
+                    connection.Open();
+                    int count = Convert.ToInt32(command.ExecuteScalar());
+                    textBoxParagraphCount.Text = count.ToString();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Ошибка при подсчете подпунктов: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        private void Form1_Load_1(object sender, EventArgs e)
+        {
+            comboBoxLaws.Items.Clear();
+
+            using (SqlConnection connection = new SqlConnection(connectionString))
+            {
+                string query = "SELECT law_id, law_number + ' - ' + law_name AS law_display FROM Laws ORDER BY law_number";
+                SqlCommand command = new SqlCommand(query, connection);
+
+                try
+                {
+                    connection.Open();
+                    SqlDataReader reader = command.ExecuteReader();
+
+                    while (reader.Read())
+                    {
+                        comboBoxLaws.Items.Add(new LawItem(
+                            Convert.ToInt32(reader["law_id"]),
+                            reader["law_display"].ToString()
+                        ));
+                    }
+
+                    reader.Close();
+
+                    if (comboBoxLaws.Items.Count > 0)
+                    {
+                        comboBoxLaws.SelectedIndex = 0;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Ошибка при загрузке законов: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        private void comboBoxLaws_SelectedIndexChanged_1(object sender, EventArgs e)
+        {
+            listBoxArticles.Items.Clear();
+            textBoxParagraphCount.Clear();
+
+            if (comboBoxLaws.SelectedItem is LawItem selectedLaw)
+            {
+                LoadArticles(selectedLaw.Id);
+            }
+        }
+
+        private void listBoxArticles_SelectedIndexChanged_1(object sender, EventArgs e)
+        {
+            textBoxParagraphCount.Clear();
+
+            if (listBoxArticles.SelectedItem is ArticleItem selectedArticle)
+            {
+                CountParagraphs(selectedArticle.Id);
+            }
+        }
+    }
+}
+    internal class LawItem
+    {
+        public int Id { get; }
+        public string DisplayText { get; }
+
+        public LawItem(int id, string displayText)
+        {
+            Id = id;
+            DisplayText = displayText;
+        }
+
+        public override string ToString() => DisplayText;
+    }
+    internal class ArticleItem
+    {
+        public int Id { get; }
+        public string DisplayText { get; }
+
+        public ArticleItem(int id, string displayText)
+        {
+            Id = id;
+            DisplayText = displayText;
+        }
+
+        public override string ToString() => DisplayText;
+
+    }
